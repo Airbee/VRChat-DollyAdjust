@@ -35,8 +35,8 @@ temp_json = os.path.join(EXPORT_PATH, "Temp\\temp.json")
 # Variables
 
 current_dolly_path = []
-last_export = ""
 export_done = False
+export_done_event = threading.Event()
 
 
 # --------------------------
@@ -68,16 +68,16 @@ def start_osc_server_thread():
 
 class ExportFileHandler(FileSystemEventHandler):
     def on_created(self, event):
-        global last_export, export_done
+        global export_done
         if event.src_path.endswith(".json"):
             print(f"New exported path detected: {event.src_path}")
-            last_export = event.src_path
             for attempt in range(10):
                 try:
-                    os.replace(last_export, temp_json)
+                    os.replace(event.src_path, temp_json)
                     print("Moved and renamed path!")
-                    export_done = True
-                    return True
+                    export_done_event.set()
+                    # export_done = True
+                    return
                 except Exception as e:
                     print(f"Error moving exported file: {e}")
                     print(f"This was attempt {attempt}")
@@ -85,23 +85,33 @@ class ExportFileHandler(FileSystemEventHandler):
                     time.sleep(0.2)
 
             
-
-def start_file_monitoring():
+def wait_for_export(timeout=2):
+    # """
+    # Start the file monitor, wait until a .json file appears, 
+    # then stop monitoring and return True if successful.
+    # """
     observer = Observer()
     event_handler = ExportFileHandler()
     observer.schedule(event_handler, path=EXPORT_PATH, recursive=False)
     observer.start()
-    print(f"Monitoring {EXPORT_PATH} for new exported paths...")
-    try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        observer.stop()
+    print(f"Monitoring {EXPORT_PATH} for new exported files...")
+
+    # Wait for the event or timeout
+    success = export_done_event.wait(timeout=timeout)
+
+    # Stop the observer
+    observer.stop()
     observer.join()
 
-def start_file_monitoring_thread():
-    threading.Thread(target=start_file_monitoring, daemon=True).start()
+    if success:
+        print("File export detected and handled successfully.")
+    else:
+        log_message("Timeout waiting for file export. Probably no path in-game, or game not running.")
+        
 
+    # Reset the event for next time
+    export_done_event.clear()
+    return success
 
 
 
@@ -134,24 +144,11 @@ def writePath():
     print("Written the modified path to temp.json!")
         
 
-def checkIfExportDone():
-    global export_done
-    count = 0
-    while export_done == False:
-        print("waiting for export being done")
-        print("current status:", export_done)
-        count = count + 1
-        if count == 5:
-            log_message("Export took too long, cancelling. Game probably not running.")
-            return False
-        time.sleep(0.2)
-    export_done = False
-    return True
-            
+# ------------------------------Path adjustion Functions---------------------------------------------------  
 
 def changeIndexPlus():
     exportPath()
-    if not checkIfExportDone():
+    if not wait_for_export():
         return
     loadPath()
     for point in current_dolly_path:
@@ -165,7 +162,7 @@ def changeIndexPlus():
 
 def changeIndexMinus():
     exportPath()
-    if not checkIfExportDone():
+    if not wait_for_export():
         return
     loadPath()
     for point in current_dolly_path:
@@ -182,7 +179,7 @@ def updatePath(operation, property, value, axis = None):
     print("===========================")
     print("Path will be udpated!")
     exportPath()
-    if not checkIfExportDone():
+    if not wait_for_export():
         return
     loadPath()
     log_message(f"Updating {property}: {operation} {value}")
@@ -206,7 +203,6 @@ def updatePath(operation, property, value, axis = None):
                 point[property] = value
 
         else:
-            print(f"Axis: {axis}")
             if operation == "addition":
                 point[property][axis] = point[property][axis] + value
 
@@ -230,7 +226,7 @@ def updatePath(operation, property, value, axis = None):
 
 def noanchor():
     exportPath()
-    if not checkIfExportDone():
+    if not wait_for_export():
         return
     loadPath()
     if len(current_dolly_path) < 4:
@@ -369,7 +365,6 @@ def UI():
         for count, axis in enumerate(["X","Y","Z"]):
 
             
-            print(axis)
             label = ctk.CTkLabel(
                 master=frame_axis,
                 text=axis,
@@ -555,7 +550,6 @@ def UI():
 
 if __name__ == "__main__":
     UI()
-    start_file_monitoring_thread()
     start_osc_server_thread()
     root.mainloop()
 
