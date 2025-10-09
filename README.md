@@ -1,9 +1,12 @@
 # VRChat-DollyAdjust
 A tool to adjust all the numerical values equally in the current-in-game VRChat dolly path.
 
-<img width="602" height="632" alt="image" src="https://github.com/user-attachments/assets/4bec0eeb-6858-48ed-a93a-f2cee5d0023c" />
+<img width="902" height="782" alt="image" src="https://github.com/user-attachments/assets/02bfa3ed-a3db-4f84-b4fe-b40fae1ec720" />
+
 
 Index +/- rotates the index of each dolly point.
+
+Duplicate start and end point is there if you forgot that VRChat automatically converts the first and last point to anchor points
 
 Other than that you can adjust all the values by increasing, decreasing or setting them.
 
